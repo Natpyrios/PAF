@@ -1051,7 +1051,7 @@ function reloadAll(data) {
 }
 
 let _toastTimer = null;
-function showToast(msg) {
+function showToast(msg, ms) {
   let t = document.getElementById('paf-toast');
   if (!t) {
     t = document.createElement('div');
@@ -1061,7 +1061,7 @@ function showToast(msg) {
   t.textContent = msg;
   t.classList.add('visible');
   clearTimeout(_toastTimer);
-  _toastTimer = setTimeout(function () { t.classList.remove('visible'); }, 2500);
+  _toastTimer = setTimeout(function () { t.classList.remove('visible'); }, ms || 2500);
 }
 
 function copyZobaczPath(btn) {
@@ -1087,7 +1087,8 @@ function copyCoverName(btn) {
     return;
   }
   navigator.clipboard.writeText(name).then(
-    function () { showToast('Skopiowano "' + name + '" do schowka - nazwij tak plik.'); },
+    // Longer than the default: two instructions to read.
+    function () { showToast('Skopiowano "' + name + '" do schowka - nazwij tak plik i wklej tę nazwę do kolumny T (obrazek) w arkuszu.', 7000); },
     function () { showToast('Nie udało się skopiować'); }
   );
 }
