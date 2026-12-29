@@ -24,18 +24,18 @@ const UNAGE = '__no_age__';
 //
 // CORS verified: the 307 redirect lands on googleusercontent.com with
 // `Access-Control-Allow-Origin: *`, so browser fetch resolves cleanly.
-// `range=A:S` clips off the footer/summary columns (T+) the sheet auto-
+// `range=A:T` clips off the footer/summary columns (U+) the sheet auto-
 // populates but the parser never reads. Empty-row filtering happens in
 // `rowToEntry` (returns null when NAZWA is empty) — no server-side query
 // support on this endpoint.
-const SHEETS_CSV_URL = 'https://docs.google.com/spreadsheets/d/1CuHfluEd-9hVun6ANAeK41lNx949Aa_j0YVzWbgGIY8/export?format=csv&range=A:S';
-const CACHE_KEY    = 'paf_live_db_v16';
+const SHEETS_CSV_URL = 'https://docs.google.com/spreadsheets/d/1CuHfluEd-9hVun6ANAeK41lNx949Aa_j0YVzWbgGIY8/export?format=csv&range=A:T';
+const CACHE_KEY    = 'paf_live_db_v17';
 const CACHE_TTL_MS = 60 * 60 * 1000;
 
 const SHEET_COL = {
   DYSK: 1, SERIA: 3, NAZWA: 4, ROK: 5, ODC: 6, LANGUAGE: 7,
   DLUGOSC: 9, JAKOSC: 10, FILETYPE: 11, GB: 12,
-  OCENA: 14, WIEK: 15, TAGI: 16, RODZAJ: 17, OPIS: 18,
+  OCENA: 14, WIEK: 15, TAGI: 16, RODZAJ: 17, OPIS: 18, OBRAZEK: 19,
 };
 
 // Maps the sheet's "Dysk" column to the actual drive letter where that
@@ -46,6 +46,83 @@ const DRIVE_MAP = {
   'bajki i anime':   'P',
   'filmy i seriale': 'Q',
 };
+
+// Cover lookup — one rule, no guessing. The sheet's "obrazek" column (T) holds
+// the cover's file name without the extension, and the poster is always
+// cover/<obrazek>.jpg. Spaces (and anything else URL-unsafe) are percent-
+// encoded automatically; the value is otherwise used verbatim, so it has to
+// match the file name exactly (GitHub Pages is case-sensitive).
+const COVER_EXT         = '.jpg';
+const COVER_PLACEHOLDER = 'cover/placeholder.jpg';
+
+// Characters Windows refuses in a file name: < > : " / \ | ? * plus control
+// characters (a line break typed into the cell with Alt+Enter, a tab, …). A
+// file with such a name cannot exist on the owner's disk, so instead of
+// requesting a URL that is guaranteed to 404 the card shows a red alert that
+// lists the offending characters.
+const COVER_FORBIDDEN_RE = /[<>:"\/\\|?*\u0000-\u001f]/g;
+
+function forbiddenCoverChars(name) {
+  const found = String(name == null ? '' : name).match(COVER_FORBIDDEN_RE);
+  return found ? Array.from(new Set(found)) : [];
+}
+
+function coverUrl(obrazek) {
+  return 'cover/' + encodeURIComponent(obrazek) + COVER_EXT;
+}
+
+// Human-readable label for a forbidden character — control characters are
+// invisible, so they get a name instead of being printed.
+function forbiddenCharLabel(ch) {
+  if (ch === '\n' || ch === '\r') return 'nowa linia';
+  if (ch === '\t') return 'tabulator';
+  if (ch.charCodeAt(0) < 32) return 'znak sterujący';
+  return ch;
+}
+
+// Proposed fix for an "obrazek" value: the same text with the forbidden
+// characters dropped and leftover double spaces collapsed. That is how the
+// files already sitting in cover/ are named ("Avatar: Istota wody" →
+// "Avatar Istota wody"), so for most entries the proposal matches a file
+// that already exists.
+function suggestCoverName(name) {
+  return String(name == null ? '' : name)
+    .replace(COVER_FORBIDDEN_RE, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// Red alert laid over the thumbnail (cards and modal) when "obrazek" contains
+// characters that cannot be part of a file name. Empty string when it's fine.
+function coverAlertHtml(c) {
+  const bad = forbiddenCoverChars(c.obrazek);
+  if (!bad.length) return '';
+  const labels = [];
+  bad.forEach(function (ch) {
+    const l = forbiddenCharLabel(ch);
+    if (labels.indexOf(l) === -1) labels.push(l);
+  });
+  const chars = labels.map(function (l) { return '<kbd>' + esc(l) + '</kbd>'; }).join(' ');
+  // Nothing to propose when the value consists of forbidden characters only.
+  const fixed = suggestCoverName(c.obrazek);
+  const fix = fixed
+    ? '<div class="cover-alert-fix">' +
+        '<div class="cover-alert-fix-label">Proponowana nazwa pliku</div>' +
+        '<div class="cover-alert-fix-name" title="' + esc(fixed) + '">' + esc(fixed) + '</div>' +
+        '<button type="button" class="cover-alert-copy" data-copy-cover="' + esc(fixed) + '">Skopiuj nazwę do schowka</button>' +
+      '</div>'
+    : '';
+  return '<div class="cover-alert" role="alert" title="' + esc('Wartość w kolumnie „obrazek”: ' + c.obrazek) + '">' +
+      '<div class="cover-alert-title">Niedozwolone znaki w kolumnie „obrazek”</div>' +
+      '<div class="cover-alert-chars">' + chars + '</div>' +
+      '<div class="cover-alert-hint">Popraw wartość w arkuszu — nazwa pliku nie może ich zawierać.</div>' +
+      fix +
+    '</div>';
+}
+
+/* LEGACY (disabled, kept as an emergency fallback) — the old lookup derived the
+   file name from "Nazwa" and rewrote illegal characters. Superseded by the
+   "obrazek" column: see coverUrl() above.
 
 // Cover-filename character replacements. Must be byte-equivalent to whatever
 // produced the files in cover/ — if you ever rename files there with different
@@ -59,6 +136,7 @@ function sanitizeCoverName(s) {
   for (const [bad, good] of COVER_ILLEGAL) r = r.split(bad).join(good);
   return r.replace(/\s+/g, ' ').trim();
 }
+*/
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -176,9 +254,9 @@ function renderCard(c, query) {
   return '' +
     '<div class="p-2 flex w-1/2 sm:w-1/3 md:w-1/4 lg:w-1/5 xl:w-1/6">' +
       '<div class="card-modern w-full h-full flex flex-col">' +
-        '<div class="relative">' +
+        '<div class="relative cover-box">' +
           '<img src="' + c.cover + '" alt="' + esc(c.alt) + '" width="256" height="396" class="block w-full aspect-[256/396] object-fill" />' +
-          hoverOverlay + tlBadge + trBadge + brBadge +
+          hoverOverlay + tlBadge + trBadge + brBadge + coverAlertHtml(c) +
         '</div>' +
         '<div class="px-3 py-2 flex flex-col items-center gap-1.5 flex-1">' +
           '<div class="flex flex-col items-center justify-center gap-1 flex-1 min-h-[60px] w-full">' +
@@ -344,8 +422,8 @@ function startProgressiveRender(data, container, query) {
 
     // Fade each card in once its stagger elapses — no waiting for the cover.
     // Every card boots up showing cover/placeholder.jpg; backgroundProbeCover
-    // walks candidate URLs in the background and swaps the real poster in if
-    // (and only when) it finds one.
+    // requests cover/<obrazek>.jpg in the background and swaps the real poster
+    // in if (and only when) it loads.
     cards.forEach(function (c, i) {
       const cover = c.querySelector('img');
       const delay = i * STAGGER_MS;
@@ -604,19 +682,19 @@ function rowToEntry(row) {
   const tagi     = cell(SHEET_COL.TAGI);
   const rodzaj   = cell(SHEET_COL.RODZAJ);
   const opis     = cell(SHEET_COL.OPIS);
+  // Cover file name without extension — see coverUrl(). cell() trims it, so a
+  // stray space before/after the value doesn't break the lookup.
+  const obrazek  = cell(SHEET_COL.OBRAZEK);
 
-  // Extract a single 4-digit year first — used both for the sort key and to
-  // prefer a year-specific cover file ("Nazwa 2001.jpeg") when the user keeps
-  // separate posters for entries that share a Nazwa.
+  // Extract a single 4-digit year — used for the date sort key.
   const yearMatch = rok ? rok.match(/(\d{4})/) : null;
   const yearNum   = yearMatch ? parseInt(yearMatch[1], 10) : null;
 
   const title  = rok ? (nazwa + ' (' + rok + ')') : nazwa;
-  // Default to the year-less cover URL. applyCollisionCovers() upgrades this
-  // to "<Nazwa> <Year>.jpeg" later, but ONLY for entries that share a Nazwa
-  // with another row — otherwise a year-specific initial src wastes ~16 404s
-  // walking through year-suffixed variants before reaching the actual file.
-  const cover  = 'cover/' + encodeURIComponent(sanitizeCoverName(nazwa)) + '.jpeg';
+  // Every card boots up showing the placeholder; backgroundProbeCover swaps
+  // in cover/<obrazek>.jpg once (and only if) that file actually loads.
+  const cover  = COVER_PLACEHOLDER;
+  // LEGACY: const cover = 'cover/' + encodeURIComponent(sanitizeCoverName(nazwa)) + '.jpeg';
   const tags   = tagi ? tagi.split(',').map(function (t) { return t.trim(); }).filter(Boolean) : [];
   const rating = parseInt(ocena, 10) || 0;
   const ageM   = wiek.match(/(\d+)/);
@@ -638,6 +716,7 @@ function rowToEntry(row) {
   if (filetype) entry.fileType = filetype;
   if (gb)       entry.fileSize = gb;
   if (opis)     entry.opis     = opis;
+  if (obrazek)  entry.obrazek  = obrazek;
 
   // "Zobacz" target — drive comes from the Dysk column via DRIVE_MAP, folder
   // name from the Seria column. Both kept on the entry so renderCard can
@@ -647,10 +726,9 @@ function rowToEntry(row) {
   if (seria) entry.seria = seria;
 
   // Pre-computed sort keys — parsed once here so sortFiltered() can do plain
-  // numeric compares instead of regex/split per swap. _yearStr keeps the
-  // raw value (e.g. "1997-2001") for year-suffixed cover lookups; _sortYear
-  // is just the first 4-digit chunk for date sorts.
-  if (rok)     entry._yearStr  = rok;
+  // numeric compares instead of regex/split per swap. _sortYear is just the
+  // first 4-digit chunk for date sorts.
+  // LEGACY (year-suffixed cover lookups): if (rok) entry._yearStr = rok;
   if (yearNum) entry._sortYear = yearNum;
   if (dlugosc) {
     const parts = dlugosc.split(':').map(function (s) { return parseInt(s, 10) || 0; });
@@ -699,6 +777,12 @@ function parseGvizResponse(text) {
   // First row is the column header — drop it.
   return rows.slice(1).map(rowToEntry).filter(Boolean);
 }
+
+/* LEGACY (disabled, kept as an emergency fallback) — cover index and per-year
+   collision handling. Both only existed to shorten the old multi-candidate
+   fallback chain; with one deterministic URL per entry there is nothing to
+   remember and nothing to disambiguate (two rows sharing a Nazwa simply get
+   different "obrazek" values, e.g. "Gladiator 2000" / "Gladiator 2024").
 
 // Cover index — remembers `alt → working URL` across sessions, so a card whose
 // poster is named e.g. `Avatar.jpg` instead of the canonical `Avatar.jpeg`
@@ -759,6 +843,7 @@ function applyCollisionCovers(entries) {
     e.cover = COVER_PLACEHOLDER;
   });
 }
+*/
 
 function readCache() {
   try {
@@ -783,7 +868,6 @@ async function loadData(forceFresh) {
   if (!forceFresh) {
     const cached = readCache();
     if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
-      applyCollisionCovers(cached.data);
       return cached.data;
     }
   }
@@ -796,7 +880,6 @@ async function loadData(forceFresh) {
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const text = await r.text();
     const entries = parseGvizResponse(text);
-    applyCollisionCovers(entries);
     writeCache(entries);
     return entries;
   } catch (err) {
@@ -804,12 +887,39 @@ async function loadData(forceFresh) {
     const stale = readCache();
     if (stale) {
       console.warn('Live fetch failed, using stale cache:', err);
-      applyCollisionCovers(stale.data);
       return stale.data;
     }
     throw err;
   }
 }
+
+// Probe cover/<obrazek>.jpg with a hidden Image() request and swap the
+// displayed img (and entry.cover) once it loads. Runs in the background — the
+// card has already been faded in showing the placeholder, so a slow download
+// doesn't hold up the UI. If the file is missing the placeholder stays.
+function backgroundProbeCover(displayedImg, entry) {
+  const name = entry.obrazek || '';
+  // No value → nothing to look for. Forbidden characters → such a file can't
+  // exist; the card shows coverAlertHtml() instead of a pointless request.
+  if (!name || forbiddenCoverChars(name).length) return;
+
+  const url = coverUrl(name);
+  const probe = new Image();
+  probe.addEventListener('load', function () {
+    // Card might have been removed by a filter/sort change while the probe
+    // was in flight — bail silently rather than poking a detached element.
+    if (!displayedImg.parentNode) return;
+    displayedImg.src = url;
+    entry.cover = url; // modal & re-renders read entry.cover, not the img
+  }, { once: true });
+  probe.src = url;
+}
+
+/* LEGACY (disabled, kept as an emergency fallback) — the old lookup guessed the
+   file name: every extension × three ":"-replacement strategies × diacritic /
+   lower-case variants × optional year suffix, walking the list until something
+   loaded. To bring it back, restore this block together with the two LEGACY
+   blocks above (sanitizeCoverName, cover index / applyCollisionCovers).
 
 // rowToEntry emits cover/<name>.jpeg where <name> uses ":" → " -". On error,
 // the fallback chain walks: every extension, then alternative ":"-replacement
@@ -817,7 +927,6 @@ async function loadData(forceFresh) {
 // named "Atlantyda - …" / "Atlantyda- …" / "Atlantyda …" without forcing
 // the user to keep them in lockstep with the sanitize rule.
 const COVER_EXTS        = ['.jpeg', '.jpg', '.png', '.webp'];
-const COVER_PLACEHOLDER = 'cover/placeholder.jpg';
 
 function coverNameVariants(nazwa) {
   function clean(s) {
@@ -933,6 +1042,7 @@ function backgroundProbeCover(displayedImg, entry) {
   }
   tryNext();
 }
+*/
 
 function reloadAll(data) {
   allData = data;
@@ -941,7 +1051,7 @@ function reloadAll(data) {
 }
 
 let _toastTimer = null;
-function showToast(msg) {
+function showToast(msg, ms) {
   let t = document.getElementById('paf-toast');
   if (!t) {
     t = document.createElement('div');
@@ -951,7 +1061,7 @@ function showToast(msg) {
   t.textContent = msg;
   t.classList.add('visible');
   clearTimeout(_toastTimer);
-  _toastTimer = setTimeout(function () { t.classList.remove('visible'); }, 2500);
+  _toastTimer = setTimeout(function () { t.classList.remove('visible'); }, ms || 2500);
 }
 
 function copyZobaczPath(btn) {
@@ -963,6 +1073,22 @@ function copyZobaczPath(btn) {
   }
   navigator.clipboard.writeText(path).then(
     function () { showToast('Skopiowano: ' + path); },
+    function () { showToast('Nie udało się skopiować'); }
+  );
+}
+
+// "Skopiuj nazwę do schowka" inside the cover alert — copies the proposed
+// (forbidden-characters-free) file name.
+function copyCoverName(btn) {
+  const name = btn.dataset.copyCover;
+  if (!name) return;
+  if (!navigator.clipboard) {
+    showToast('Schowek niedostępny w tej przeglądarce');
+    return;
+  }
+  navigator.clipboard.writeText(name).then(
+    // Longer than the default: two instructions to read.
+    function () { showToast('Skopiowano "' + name + '" do schowka - nazwij tak plik i wklej tę nazwę do kolumny T (obrazek) w arkuszu.', 7000); },
     function () { showToast('Nie udało się skopiować'); }
   );
 }
@@ -1005,7 +1131,7 @@ function openModal(c) {
 
   card.innerHTML =
     '<button type="button" class="paf-modal-close" aria-label="Zamknij">×</button>' +
-    '<div class="paf-modal-cover"><img src="' + c.cover + '" alt="' + esc(c.alt) + '"></div>' +
+    '<div class="paf-modal-cover"><img src="' + c.cover + '" alt="' + esc(c.alt) + '">' + coverAlertHtml(c) + '</div>' +
     '<div class="paf-modal-info">' +
       '<h2 class="paf-modal-title">' + titleHtml(c.title, '') + '</h2>' +
       '<div class="paf-modal-rating"><img src="' + r.url + '" title="' + esc(r.title) + '" alt="' + ratingNum + '/5" width="100" height="31"></div>' +
@@ -1016,8 +1142,8 @@ function openModal(c) {
 
   // Probe the modal cover the same way the cards do: if entry.cover is still
   // the placeholder (the card's probe hadn't finished before the user clicked),
-  // this finds the real poster and swaps it in; if entry.cover is already a
-  // real URL, the first probe candidate resolves from HTTP cache.
+  // this loads the real poster and swaps it in; if entry.cover is already a
+  // real URL, the probe resolves from HTTP cache.
   const modalCover = card.querySelector('.paf-modal-cover img');
   if (modalCover) backgroundProbeCover(modalCover, c);
 
@@ -1039,6 +1165,15 @@ function handleAppClick(e) {
   if (zobaczBtn) {
     e.preventDefault();
     copyZobaczPath(zobaczBtn);
+    return;
+  }
+
+  // 1b. "Skopiuj nazwę do schowka" in the cover alert — same deal: it lives
+  //     on a card and inside the modal, and must not trigger either.
+  const copyNameBtn = e.target.closest('[data-copy-cover]');
+  if (copyNameBtn) {
+    e.preventDefault();
+    copyCoverName(copyNameBtn);
     return;
   }
 

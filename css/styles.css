@@ -121,6 +121,140 @@ body {
   text-align: right;
 }
 
+/* ---------- cover alert ----------
+   Always-visible red box over the thumbnail when the sheet's "obrazek" value
+   contains characters a file name can't hold. Meant to be impossible to miss
+   for whoever edits the sheet — unlike the badges it does not wait for hover. */
+.cover-alert {
+  position: absolute;
+  top: 50%;
+  left: 6px;
+  right: 6px;
+  transform: translateY(-50%);
+  padding: 8px 8px 9px;
+  border-radius: 6px;
+  border: 1px solid #fecaca;
+  background-color: rgba(185, 28, 28, 0.95);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+  color: #fff;
+  text-align: center;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  /* Safety net — never spill past the cover onto the title below. */
+  max-height: calc(100% - 8px);
+  overflow-y: auto;
+}
+.cover-alert-title {
+  font-size: 11px;
+  font-weight: 700;
+}
+.cover-alert-chars {
+  margin: 6px 0 5px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+.cover-alert-chars kbd {
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background-color: #fff;
+  color: #b91c1c;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.cover-alert-hint {
+  font-size: 9px;
+  font-weight: 500;
+  color: #fee2e2;
+}
+/* Proposed file name + copy button, under the hint. */
+.cover-alert-fix {
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(254, 202, 202, 0.45);
+}
+.cover-alert-fix-label {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  color: #fee2e2;
+}
+.cover-alert-fix-name {
+  margin: 2px 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  /* Long titles would push the alert past the cover — cap at three lines,
+     the full name stays available in the tooltip and in the clipboard. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+.cover-alert-copy {
+  width: 100%;
+  padding: 4px 6px;
+  border-radius: 4px;
+  background-color: #fff;
+  color: #b91c1c;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.cover-alert-copy:hover,
+.cover-alert-copy:focus-visible {
+  background-color: #fee2e2;
+}
+/* Narrow thumbnails (phones, 4-column tablet layout): the full alert is taller
+   than the cover there, so drop the hint line and tighten everything up. The
+   proposed name and the copy button always stay. */
+.cover-box {
+  container-type: inline-size;
+}
+@container (max-width: 180px) {
+  .cover-alert {
+    left: 4px;
+    right: 4px;
+    padding: 6px 5px;
+  }
+  .cover-alert-title {
+    font-size: 10px;
+  }
+  .cover-alert-chars {
+    margin: 4px 0 0;
+  }
+  .cover-alert-chars kbd {
+    font-size: 12px;
+  }
+  .cover-alert-hint {
+    display: none;
+  }
+  .cover-alert-fix {
+    margin-top: 5px;
+    padding-top: 4px;
+  }
+  .cover-alert-fix-label {
+    font-size: 8px;
+  }
+  .cover-alert-fix-name {
+    margin: 1px 0 4px;
+    font-size: 10px;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+  .cover-alert-copy {
+    padding: 3px 4px;
+    font-size: 9px;
+  }
+}
+
 /* ---------- card (hover lift + teal glow) ---------- */
 .card-modern {
   background-color: #0f1320;
@@ -435,6 +569,7 @@ body {
   color: #fff;
 }
 .paf-modal-cover {
+  position: relative; /* anchors .cover-alert */
   flex-shrink: 0;
   width: 240px;
 }
@@ -537,9 +672,6 @@ body {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(20, 184, 166, 0.2);
   max-width: 90vw;
   text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 #paf-toast.visible {
   opacity: 1;
