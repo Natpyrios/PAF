@@ -121,6 +121,54 @@ body {
   text-align: right;
 }
 
+/* ---------- cover alert ----------
+   Always-visible red box over the thumbnail when the sheet's "obrazek" value
+   contains characters a file name can't hold. Meant to be impossible to miss
+   for whoever edits the sheet — unlike the badges it does not wait for hover. */
+.cover-alert {
+  position: absolute;
+  top: 50%;
+  left: 6px;
+  right: 6px;
+  transform: translateY(-50%);
+  padding: 8px 8px 9px;
+  border-radius: 6px;
+  border: 1px solid #fecaca;
+  background-color: rgba(185, 28, 28, 0.95);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+  color: #fff;
+  text-align: center;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.cover-alert-title {
+  font-size: 11px;
+  font-weight: 700;
+}
+.cover-alert-chars {
+  margin: 6px 0 5px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+.cover-alert-chars kbd {
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background-color: #fff;
+  color: #b91c1c;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.cover-alert-hint {
+  font-size: 9px;
+  font-weight: 500;
+  color: #fee2e2;
+}
+
 /* ---------- card (hover lift + teal glow) ---------- */
 .card-modern {
   background-color: #0f1320;
@@ -435,6 +483,7 @@ body {
   color: #fff;
 }
 .paf-modal-cover {
+  position: relative; /* anchors .cover-alert */
   flex-shrink: 0;
   width: 240px;
 }
