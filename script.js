@@ -80,6 +80,18 @@ function forbiddenCharLabel(ch) {
   return ch;
 }
 
+// Proposed fix for an "obrazek" value: the same text with the forbidden
+// characters dropped and leftover double spaces collapsed. That is how the
+// files already sitting in cover/ are named ("Avatar: Istota wody" →
+// "Avatar Istota wody"), so for most entries the proposal matches a file
+// that already exists.
+function suggestCoverName(name) {
+  return String(name == null ? '' : name)
+    .replace(COVER_FORBIDDEN_RE, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 // Red alert laid over the thumbnail (cards and modal) when "obrazek" contains
 // characters that cannot be part of a file name. Empty string when it's fine.
 function coverAlertHtml(c) {
@@ -91,10 +103,20 @@ function coverAlertHtml(c) {
     if (labels.indexOf(l) === -1) labels.push(l);
   });
   const chars = labels.map(function (l) { return '<kbd>' + esc(l) + '</kbd>'; }).join(' ');
+  // Nothing to propose when the value consists of forbidden characters only.
+  const fixed = suggestCoverName(c.obrazek);
+  const fix = fixed
+    ? '<div class="cover-alert-fix">' +
+        '<div class="cover-alert-fix-label">Proponowana nazwa pliku</div>' +
+        '<div class="cover-alert-fix-name" title="' + esc(fixed) + '">' + esc(fixed) + '</div>' +
+        '<button type="button" class="cover-alert-copy" data-copy-cover="' + esc(fixed) + '">Skopiuj nazwę do schowka</button>' +
+      '</div>'
+    : '';
   return '<div class="cover-alert" role="alert" title="' + esc('Wartość w kolumnie „obrazek”: ' + c.obrazek) + '">' +
       '<div class="cover-alert-title">Niedozwolone znaki w kolumnie „obrazek”</div>' +
       '<div class="cover-alert-chars">' + chars + '</div>' +
       '<div class="cover-alert-hint">Popraw wartość w arkuszu — nazwa pliku nie może ich zawierać.</div>' +
+      fix +
     '</div>';
 }
 
@@ -232,7 +254,7 @@ function renderCard(c, query) {
   return '' +
     '<div class="p-2 flex w-1/2 sm:w-1/3 md:w-1/4 lg:w-1/5 xl:w-1/6">' +
       '<div class="card-modern w-full h-full flex flex-col">' +
-        '<div class="relative">' +
+        '<div class="relative cover-box">' +
           '<img src="' + c.cover + '" alt="' + esc(c.alt) + '" width="256" height="396" class="block w-full aspect-[256/396] object-fill" />' +
           hoverOverlay + tlBadge + trBadge + brBadge + coverAlertHtml(c) +
         '</div>' +
@@ -1055,6 +1077,21 @@ function copyZobaczPath(btn) {
   );
 }
 
+// "Skopiuj nazwę do schowka" inside the cover alert — copies the proposed
+// (forbidden-characters-free) file name.
+function copyCoverName(btn) {
+  const name = btn.dataset.copyCover;
+  if (!name) return;
+  if (!navigator.clipboard) {
+    showToast('Schowek niedostępny w tej przeglądarce');
+    return;
+  }
+  navigator.clipboard.writeText(name).then(
+    function () { showToast('Skopiowano "' + name + '" do schowka - nazwij tak plik.'); },
+    function () { showToast('Nie udało się skopiować'); }
+  );
+}
+
 function metaItem(label, value) {
   return '<div class="paf-modal-meta-item">' +
     '<span class="paf-modal-meta-label">' + esc(label) + '</span>' +
@@ -1127,6 +1164,15 @@ function handleAppClick(e) {
   if (zobaczBtn) {
     e.preventDefault();
     copyZobaczPath(zobaczBtn);
+    return;
+  }
+
+  // 1b. "Skopiuj nazwę do schowka" in the cover alert — same deal: it lives
+  //     on a card and inside the modal, and must not trigger either.
+  const copyNameBtn = e.target.closest('[data-copy-cover]');
+  if (copyNameBtn) {
+    e.preventDefault();
+    copyCoverName(copyNameBtn);
     return;
   }
 
