@@ -34,13 +34,19 @@ const AGE_COLORS = { 3: '#34d399', 7: '#38bdf8', 12: '#facc15', 16: '#fb923c', 1
 const LOGO_URL = 'https://i.imgur.com/RBkZCAb.png';
 let logoPromise = null;
 
-// VHS for anything released before 1999. Otherwise a black DVD case, and the
-// blue Blu-ray one only when the sheet says the file is 2K or 4K ("1440p",
-// "2160p", "4K", "UHD", …) — 1080p and unknown quality stay black.
+// VHS for anything released before 1999. Otherwise a black DVD case, except
+// for the blue Blu-ray one when the file is disc quality: 1080p or better
+// ("1080p", "2160p", "4K", "UHD", …) AND more than BLURAY_MIN_GB per episode —
+// a high-bitrate rip, not a small re-encode. The sheet's size is the whole
+// folder, hence the division by the episode count. Unknown quality stays black.
+const BLURAY_MIN_GB = 10;
 function formatFor(d) {
   if (d.year && d.year < 1999) return 'vhs';
   const q = String(d.quality || '');
-  return (parseInt(q, 10) || 0) >= 1440 || /\b[24]k\b|uhd/i.test(q) ? 'bluray' : 'dvd';
+  const hd = (parseInt(q, 10) || 0) >= 1080 || /\b[24]k\b|uhd/i.test(q);
+  const gb = parseFloat(String(d.fileSize || '').replace(',', '.')) || 0;   // "11,55"
+  const perEpisode = gb / (parseInt(d.episodes, 10) || 1);
+  return hd && perEpisode > BLURAY_MIN_GB ? 'bluray' : 'dvd';
 }
 
 function loadImage(url, crossOrigin) {
@@ -100,6 +106,33 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+// Age-rating sticker for the bottom-right corner of the front: a small round
+// label in the same colour the site uses for that age.
+// `bottom` is the y of the edge it sits above.
+function drawAgeSticker(ctx, age, W, bottom) {
+  const r = W * 0.051, cx = W - r - W * 0.04, cy = bottom - r - W * 0.04;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+  ctx.shadowBlur = r * 0.35;
+  ctx.shadowOffsetY = r * 0.08;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.88, 0, Math.PI * 2);
+  ctx.fillStyle = AGE_COLORS[age] || '#cbd5e1';
+  ctx.fill();
+  ctx.fillStyle = '#0b0f1a';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '800 ' + Math.round(r * 0.82) + 'px ' + FONT;
+  ctx.fillText('+' + age, 0, r * 0.04, r * 1.5);
+  ctx.restore();
+}
+
 function frontCanvas(fmt, d, img, W, H) {
   const c = makeCanvas(W, H), ctx = c.getContext('2d');
   const top = 0;
@@ -110,6 +143,7 @@ function frontCanvas(fmt, d, img, W, H) {
   const strip = H - top - posterH;
   if (fmt !== FORMATS.vhs || strip < H * 0.06) {
     drawCover(ctx, img, 0, top, W, H - top);
+    if (d.age != null) drawAgeSticker(ctx, d.age, W, H);
     return c;
   }
   ctx.drawImage(img, 0, top, W, posterH);
@@ -132,6 +166,8 @@ function frontCanvas(fmt, d, img, W, H) {
   lines.forEach(function (line, i) {
     ctx.fillText(line, W / 2, top + posterH + strip / 2 + (i - (lines.length - 1) / 2) * lh, W - pad * 2);
   });
+  // On a VHS sleeve the corner of the poster, not of the title strip below it.
+  if (d.age != null) drawAgeSticker(ctx, d.age, W, top + posterH);
   return c;
 }
 
@@ -693,7 +729,7 @@ export function closeBox3d() {
   state = null;
 }
 
-// d: { title, name, yearText, year, quality, rating, chips: [{text, age?}],
+// d: { title, name, yearText, year, quality, fileSize, episodes, rating, age, chips: [{text, age?}],
 //      opis, meta: [[label, value]], cover, fallbackCover }
 export async function openBox3d(d) {
   ensureUi();
@@ -703,12 +739,24 @@ export async function openBox3d(d) {
   document.body.style.overflow = 'hidden';
   // The logo is fetched once and reused; a case without it is still fine.
   if (!logoPromise) logoPromise = loadImage(LOGO_URL, true).catch(function () { return null; });
+  let placeholder = d.cover === d.fallbackCover;
   const loaded = await Promise.all([
-    loadImage(d.cover).catch(function () { return loadImage(d.fallbackCover); }),
+    loadImage(d.cover).catch(function () { placeholder = true; return loadImage(d.fallbackCover); }),
     logoPromise,
   ]);
   if (token !== openToken) return;   // closed (or reopened) while the images were loading
-  const img = loaded[0], logo = loaded[1];
+  let img = loaded[0];
+  const logo = loaded[1];
+  // The placeholder poster is re-tinted per theme, same as on the cards (see
+  // --paf-placeholder-filter in styles.css). Browsers without canvas filters
+  // just show it untinted.
+  const tint = getComputedStyle(document.documentElement).getPropertyValue('--paf-placeholder-filter').trim();
+  if (placeholder && tint && tint !== 'none') {
+    const tinted = makeCanvas(img.width, img.height), tctx = tinted.getContext('2d');
+    tctx.filter = tint;
+    tctx.drawImage(img, 0, 0);
+    img = tinted;
+  }
   const fmt = FORMATS[formatFor(d)];
   const mesh = buildCase(fmt, d, img, logo, ui.renderer);
   ui.scene.add(mesh);

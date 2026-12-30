@@ -4,14 +4,18 @@
     <meta charset="utf-8" name="theme-color" content="#06080f"/>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="icon" href="https://i.imgur.com/uPiIzGJ.png">
+    <!-- Theme and layout from the saved settings, set before first paint so a
+         non-default choice doesn't flash the default one. script.js owns the
+         settings (applySettings). -->
+    <script>try { var s = JSON.parse(localStorage.getItem('paf_settings_v1')) || {}, d = document.documentElement; d.dataset.theme = s.theme || ''; d.toggleAttribute('data-logo-left', !!s.logoLeft); } catch (e) {}</script>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
       tailwind.config = {
         theme: {
           extend: {
             colors: {
-              'paf-bg': '#06080f',
-              'paf-surface': '#0f1320',
+              'paf-bg': 'rgb(var(--paf-bg) / <alpha-value>)',
+              'paf-surface': 'rgb(var(--paf-surface) / <alpha-value>)',
               'paf-accent': '#fbbf24',
             },
             fontFamily: {
@@ -21,15 +25,15 @@
         }
       }
     </script>
-    <link rel="stylesheet" href="css/styles.css?v=20261230">
+    <link rel="stylesheet" href="css/styles.css?v=20261230c">
     <title>PAF</title>
 </head>
 
 <body class="min-h-screen text-slate-200 font-sans">
 
-<div class="kreska fixed top-0 left-0 z-[999] w-full h-0.5"></div>
+<div class="kreska paf-chrome fixed top-0 left-0 z-[999] w-full h-0.5"></div>
 
-<div class="fixed top-0.5 left-0 z-[997] w-full h-[60px] bg-black/85 backdrop-blur-md border-b border-teal-500/10 text-left sm:text-center pl-2 sm:pl-0">
+<div class="paf-topbar paf-chrome fixed top-0.5 left-0 z-[997] w-full h-[60px] bg-paf-bg/85 backdrop-blur-md border-b border-[rgb(var(--paf-accent)/0.1)] text-left sm:text-center pl-2 sm:pl-0">
     <div class="inline-block m-1">
         <img src="https://i.imgur.com/RBkZCAb.png" width="107" height="50">
     </div>
@@ -57,7 +61,7 @@
     </div>
 </div>
 
-<div class="fixed top-[62px] left-0 z-[997] w-full h-[45px] bg-black/85 backdrop-blur-md border-b border-white/5 flex items-center justify-center px-3 md:px-0">
+<div class="paf-searchbar paf-chrome fixed top-[62px] left-0 z-[997] w-full h-[45px] bg-paf-bg/85 backdrop-blur-md border-b border-white/5 flex items-center justify-center px-3 md:px-0">
     <div class="relative flex-1 max-w-[440px] md:flex-none md:max-w-none">
         <form action="" onsubmit="return false">
             <input id="myInput" type="text" autocomplete="off"
@@ -78,11 +82,11 @@
     </div>
 </div>
 
-<div id="filtry" class="md:fixed md:left-0 md:top-[115px] md:bottom-2 mt-[115px] md:mt-0 w-full md:w-[150px] md:z-[996] px-3 pb-2 md:py-3 md:px-2 flex flex-col gap-1 md:overflow-y-auto"></div>
+<div id="filtry" class="paf-chrome md:fixed md:left-0 md:top-[115px] md:bottom-2 mt-[115px] md:mt-0 w-full md:w-[150px] md:z-[996] px-3 pb-2 md:py-3 md:px-2 flex flex-col gap-1 md:overflow-y-auto"></div>
 
 <div id="container" class="flex flex-row flex-wrap pt-2 md:pt-[110px] pl-2 md:pl-[170px] justify-center md:justify-start"></div>
 
-<div class="w-full h-[300px] bg-gradient-to-b from-[#0a0e1a] to-paf-bg border-t border-teal-500/15 text-slate-400 flex">
+<div class="paf-chrome w-full h-[300px] bg-gradient-to-b from-[rgb(var(--paf-bg-2))] to-paf-bg border-t border-[rgb(var(--paf-accent)/0.15)] text-slate-400 flex">
     <div class="w-1/2 flex items-center justify-center">
         <img src="https://i.imgur.com/CVgaZX1.png" width="290" height="290">
     </div>
@@ -118,9 +122,28 @@
             </span>
             <input type="checkbox" class="paf-switch" data-setting="cover3d">
         </label>
+        <label class="paf-setting">
+            <span>
+                <span class="paf-setting-name">Logo po lewej stronie</span>
+                <span class="paf-setting-desc">Logo po lewej, a wyszukiwarka na jego miejscu w górnej belce — druga belka znika.</span>
+            </span>
+            <input type="checkbox" class="paf-switch" data-setting="logoLeft">
+        </label>
+        <div class="paf-setting">
+            <span>
+                <span class="paf-setting-name">Motyw</span>
+                <span class="paf-setting-desc">Kolorystyka strony.</span>
+            </span>
+            <span class="paf-choice">
+                <label><input type="radio" name="theme" value="navy" data-setting="theme"><span><i style="background:#1d4ed8"></i>Granatowy</span></label>
+                <label><input type="radio" name="theme" value="green" data-setting="theme"><span><i style="background:#10b981"></i>Zielony</span></label>
+                <label><input type="radio" name="theme" value="mixed" data-setting="theme"><span><i style="background:linear-gradient(90deg, #10b981 50%, #1d4ed8 50%)"></i>Mieszany</span></label>
+                <label><input type="radio" name="theme" value="graphite" data-setting="theme"><span><i style="background:#52525b"></i>Grafitowy</span></label>
+            </span>
+        </div>
     </div>
 </div>
 
-<script src="script.js?v=20261230"></script>
+<script src="script.js?v=20261230c"></script>
 </body>
 </html>
