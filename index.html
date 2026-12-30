@@ -21,7 +21,7 @@
         }
       }
     </script>
-    <link rel="stylesheet" href="css/styles.css?v=20261229c">
+    <link rel="stylesheet" href="css/styles.css?v=20261230">
     <title>PAF</title>
 </head>
 
@@ -29,13 +29,14 @@
 
 <div class="kreska fixed top-0 left-0 z-[999] w-full h-0.5"></div>
 
-<div class="fixed top-0.5 left-0 z-[997] w-full h-[60px] bg-black/85 backdrop-blur-md border-b border-teal-500/10 text-center">
+<div class="fixed top-0.5 left-0 z-[997] w-full h-[60px] bg-black/85 backdrop-blur-md border-b border-teal-500/10 text-left sm:text-center pl-2 sm:pl-0">
     <div class="inline-block m-1">
         <img src="https://i.imgur.com/RBkZCAb.png" width="107" height="50">
     </div>
+    <div class="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2">
     <select id="sort"
             title="Sortuj listę"
-            class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-200 border border-white/10 rounded-lg pl-3 py-1 text-xs">
+            class="text-slate-200 border border-white/10 rounded-lg pl-3 py-1 text-xs">
         <option value="sheet">Kolejność z arkusza</option>
         <option value="name-asc">Nazwa A-Z</option>
         <option value="name-desc">Nazwa Z-A</option>
@@ -46,6 +47,14 @@
         <option value="length-desc">Długość najdłuższa</option>
         <option value="length-asc">Długość najkrótsza</option>
     </select>
+    <button id="settingsBtn" type="button" title="Ustawienia" aria-label="Ustawienia"
+            class="text-slate-400 hover:text-slate-100 transition-colors">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/>
+        </svg>
+    </button>
+    </div>
 </div>
 
 <div class="fixed top-[62px] left-0 z-[997] w-full h-[45px] bg-black/85 backdrop-blur-md border-b border-white/5 flex items-center justify-center px-3 md:px-0">
@@ -98,6 +107,20 @@
     <div class="paf-modal-card"></div>
 </div>
 
-<script src="script.js?v=20261229c"></script>
+<div id="paf-settings" class="paf-modal" aria-hidden="true">
+    <div class="paf-modal-card paf-settings-card">
+        <button type="button" class="paf-modal-close" aria-label="Zamknij">×</button>
+        <h2 class="paf-modal-title">Ustawienia</h2>
+        <label class="paf-setting">
+            <span>
+                <span class="paf-setting-name">Okładki 3D po kliknięciu</span>
+                <span class="paf-setting-desc">Kliknięcie okładki pokazuje obracane pudełko 3D zamiast okna ze szczegółami.</span>
+            </span>
+            <input type="checkbox" class="paf-switch" data-setting="cover3d">
+        </label>
+    </div>
+</div>
+
+<script src="script.js?v=20261230"></script>
 </body>
 </html>

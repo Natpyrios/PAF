@@ -1100,6 +1100,85 @@ function metaItem(label, value) {
   '</div>';
 }
 
+// ---------- settings (gear icon in the top bar) ----------
+// Persisted in localStorage as one JSON object; unknown / missing keys fall
+// back to SETTINGS_DEFAULTS, so adding a setting later needs no migration.
+// Each control in #paf-settings carries data-setting="<key>".
+const SETTINGS_KEY = 'paf_settings_v1';
+const SETTINGS_DEFAULTS = { cover3d: false };
+const settings = (function () {
+  try {
+    return Object.assign({}, SETTINGS_DEFAULTS, JSON.parse(localStorage.getItem(SETTINGS_KEY)));
+  } catch (e) {
+    return Object.assign({}, SETTINGS_DEFAULTS);
+  }
+})();
+
+function wireSettings() {
+  document.querySelectorAll('#paf-settings [data-setting]').forEach(function (input) {
+    input.checked = !!settings[input.dataset.setting];
+    input.addEventListener('change', function () {
+      settings[input.dataset.setting] = input.checked;
+      try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
+    });
+  });
+}
+
+function openSettings() {
+  document.getElementById('paf-settings').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeSettings() {
+  const modal = document.getElementById('paf-settings');
+  if (!modal.classList.contains('open')) return;
+  modal.classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+// [label, value] rows of the detail grid — shared by the modal and the back
+// of the 3D case.
+function entryMeta(c) {
+  const meta = [];
+  if (c.length)   meta.push(['Długość', c.length]);
+  if (c.episodes) meta.push(['Odcinki', c.episodes]);
+  if (c.language) meta.push(['Język', c.language]);
+  if (c.quality)  meta.push(['Jakość', c.quality]);
+  if (c.fileType || c.fileSize) {
+    const parts = [];
+    if (c.fileType) parts.push(c.fileType);
+    if (c.fileSize) parts.push(c.fileSize + ' GB');
+    meta.push(['Plik', parts.join(' · ')]);
+  }
+  if (c.drive && c.seria) meta.push(['Folder', c.drive + ':\\' + c.seria]);
+  return meta;
+}
+
+// Card click. Default: the detail modal. With "Okładki 3D po kliknięciu" on:
+// a rotatable 3D case. box3d.js (and three.js with it) is imported on demand,
+// so visitors who leave the setting off never download it; if it can't load
+// or WebGL is missing, the modal still opens.
+function openEntry(c) {
+  if (!settings.cover3d) { openModal(c); return; }
+  const chips = (c.tags || []).map(function (t) { return { text: t }; });
+  if (c.type)        chips.push({ text: c.type });
+  if (c.age != null) chips.push({ text: '+' + c.age, age: c.age });
+  const yearM = c.title.match(/\(([^()]*\d{4}[^()]*)\)$/);
+  const hasCover = c.obrazek && !forbiddenCoverChars(c.obrazek).length;
+  import('./box3d.js?v=20261230').then(function (m) {
+    return m.openBox3d({
+      title: c.title, name: c.alt, yearText: yearM ? yearM[1] : '', year: c._sortYear,
+      quality: c.quality, rating: c.rating || 0, chips: chips, opis: c.opis || '',
+      meta: entryMeta(c),
+      cover: hasCover ? coverUrl(c.obrazek) : COVER_PLACEHOLDER, fallbackCover: COVER_PLACEHOLDER,
+    });
+  }).catch(function (err) {
+    console.error(err);
+    showToast('Nie udało się wczytać podglądu 3D');
+    openModal(c);
+  });
+}
+
 function openModal(c) {
   const modal = document.getElementById('paf-modal');
   if (!modal) return;
@@ -1116,18 +1195,7 @@ function openModal(c) {
   if (c.type)        chips.push('<span class="btn-tag">' + ICON_TYPE + '<span>' + esc(c.type) + '</span></span>');
   if (c.age != null) chips.push('<span class="btn-' + c.age + '">+' + c.age + '</span>');
 
-  const meta = [];
-  if (c.length)   meta.push(metaItem('Długość', c.length));
-  if (c.episodes) meta.push(metaItem('Odcinki', c.episodes));
-  if (c.language) meta.push(metaItem('Język', c.language));
-  if (c.quality)  meta.push(metaItem('Jakość', c.quality));
-  if (c.fileType || c.fileSize) {
-    const parts = [];
-    if (c.fileType) parts.push(c.fileType);
-    if (c.fileSize) parts.push(c.fileSize + ' GB');
-    meta.push(metaItem('Plik', parts.join(' · ')));
-  }
-  if (c.drive && c.seria) meta.push(metaItem('Folder', c.drive + ':\\' + c.seria));
+  const meta = entryMeta(c).map(function (m) { return metaItem(m[0], m[1]); });
 
   card.innerHTML =
     '<button type="button" class="paf-modal-close" aria-label="Zamknij">×</button>' +
@@ -1185,6 +1253,14 @@ function handleAppClick(e) {
     return; // click inside the modal content — no-op
   }
 
+  // 2b. Settings: the gear opens it; X and backdrop clicks close it.
+  if (e.target.closest('#settingsBtn')) { openSettings(); return; }
+  const settingsModal = document.getElementById('paf-settings');
+  if (settingsModal.classList.contains('open')) {
+    if (e.target.closest('.paf-modal-close') || !e.target.closest('.paf-modal-card')) closeSettings();
+    return;
+  }
+
   // 3. Mobile accordion: toggle a filter section's `.is-expanded` when its
   //    header is clicked. Desktop CSS hides the chevron and forces content
   //    visible, so this toggle becomes inert there.
@@ -1195,9 +1271,9 @@ function handleAppClick(e) {
     return;
   }
 
-  // 4. Anywhere on a card opens the modal with that entry's details.
+  // 4. Anywhere on a card opens that entry's details (modal or 3D case).
   const cardEl = e.target.closest('.p-2');
-  if (cardEl && cardEl._pafEntry) openModal(cardEl._pafEntry);
+  if (cardEl && cardEl._pafEntry) openEntry(cardEl._pafEntry);
 }
 
 async function onRefreshClick(btn) {
@@ -1226,8 +1302,9 @@ async function onRefreshClick(btn) {
   // when allData is null so a stray keystroke before the first load is fine.
   wireSearchInput();
   wireSortControl();
+  wireSettings();
   document.addEventListener('click', handleAppClick);
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeModal(); closeSettings(); } });
 
   try {
     const data = await loadData(false);
