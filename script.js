@@ -1105,7 +1105,7 @@ function metaItem(label, value) {
 // back to SETTINGS_DEFAULTS, so adding a setting later needs no migration.
 // Each control in #paf-settings carries data-setting="<key>".
 const SETTINGS_KEY = 'paf_settings_v1';
-const SETTINGS_DEFAULTS = { cover3d: false };
+const SETTINGS_DEFAULTS = { cover3d: false, logoLeft: false, theme: 'navy' };
 const settings = (function () {
   try {
     return Object.assign({}, SETTINGS_DEFAULTS, JSON.parse(localStorage.getItem(SETTINGS_KEY)));
@@ -1114,14 +1114,35 @@ const settings = (function () {
   }
 })();
 
+// Checkboxes store true/false; a group of radios sharing one data-setting
+// stores the checked one's value.
 function wireSettings() {
   document.querySelectorAll('#paf-settings [data-setting]').forEach(function (input) {
-    input.checked = !!settings[input.dataset.setting];
+    const key = input.dataset.setting, isRadio = input.type === 'radio';
+    input.checked = isRadio ? settings[key] === input.value : !!settings[key];
     input.addEventListener('change', function () {
-      settings[input.dataset.setting] = input.checked;
+      settings[key] = isRadio ? input.value : input.checked;
       try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
+      applySettings();
     });
   });
+  applySettings();
+}
+
+// Settings that change how the page looks are all CSS, keyed off attributes
+// on <html>: data-theme picks the colours, data-logo-left the one-bar layout
+// (both in css/styles.css). This only sets the attributes — index.html does
+// the same from the saved values before first paint — and keeps the
+// browser-chrome colour on phones in step with the theme.
+function applySettings() {
+  const root = document.documentElement;
+  root.dataset.theme = settings.theme;
+  root.toggleAttribute('data-logo-left', !!settings.logoLeft);
+  // Read off the top bar rather than the root: in the "mixed" theme the frame
+  // has its own colours, and the frame is what touches the browser chrome.
+  const meta = document.querySelector('meta[name="theme-color"]');
+  const frame = document.querySelector('.paf-chrome') || root;
+  if (meta) meta.content = 'rgb(' + getComputedStyle(frame).getPropertyValue('--paf-bg').trim().split(/\s+/).join(', ') + ')';
 }
 
 function openSettings() {
@@ -1165,10 +1186,11 @@ function openEntry(c) {
   if (c.age != null) chips.push({ text: '+' + c.age, age: c.age });
   const yearM = c.title.match(/\(([^()]*\d{4}[^()]*)\)$/);
   const hasCover = c.obrazek && !forbiddenCoverChars(c.obrazek).length;
-  import('./box3d.js?v=20261230').then(function (m) {
+  import('./box3d.js?v=20261230c').then(function (m) {
     return m.openBox3d({
       title: c.title, name: c.alt, yearText: yearM ? yearM[1] : '', year: c._sortYear,
-      quality: c.quality, rating: c.rating || 0, chips: chips, opis: c.opis || '',
+      quality: c.quality, fileSize: c.fileSize, episodes: c.episodes, rating: c.rating || 0, age: c.age,
+      chips: chips, opis: c.opis || '',
       meta: entryMeta(c),
       cover: hasCover ? coverUrl(c.obrazek) : COVER_PLACEHOLDER, fallbackCover: COVER_PLACEHOLDER,
     });

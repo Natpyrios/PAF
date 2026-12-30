@@ -2,32 +2,110 @@
    Anything below is what doesn't fit cleanly as a utility class:
    gradients, multi-shadow glows, animations, the one warm accent (.hl). */
 
+/* ---------- themes ----------
+   Every themed colour is an "R G B" triplet, used as rgb(var(--paf-x)) or
+   rgb(var(--paf-x) / alpha). The default (:root) is the navy theme; other
+   themes override the same names under html[data-theme="..."], which
+   script.js sets from the "Motyw" setting. Text greys, the amber search
+   highlight and the age colours are the same in every theme.
+
+   The "mixed" theme is navy with the green set applied only inside the page
+   frame — the elements marked .paf-chrome in index.html (top stripe, both top
+   bars, the filter sidebar, the footer). Custom properties inherit, so
+   everything inside those elements picks up the green values on its own. */
+:root {
+  --paf-bg: 6 8 15;             /* page */
+  --paf-bg-2: 10 14 26;         /* top of the footer gradient */
+  --paf-surface: 15 19 32;      /* cards, inputs, modals */
+  --paf-accent: 20 184 166;     /* focus rings, borders, glows */
+  --paf-accent-deep: 13 148 136;   /* start of the button gradient */
+  --paf-accent-2: 29 78 216;       /* end of the button gradient */
+  --paf-accent-2-hi: 37 99 235;    /* ... on hover; second page glow */
+  --paf-accent-soft: 94 234 212;   /* tag-chip text */
+  --paf-stripe-mid: 6 182 212;     /* top stripe: accent -> mid -> end */
+  --paf-stripe-end: 59 130 246;
+  --paf-glow: 0.08;                /* strength of the two page-corner glows */
+  --paf-placeholder-filter: none;  /* re-tints cover/placeholder.jpg, a navy image */
+}
+html[data-theme="green"],
+html[data-theme="mixed"] .paf-chrome {
+  /* Emerald throughout: no yellow-leaning greens, which read as murky on a
+     dark page. */
+  --paf-bg: 2 18 12;
+  --paf-bg-2: 4 32 21;
+  --paf-surface: 6 40 28;
+  --paf-card: 10 28 22;         /* tiles: quieter than the other surfaces, so the posters carry the colour */
+  --paf-accent: 52 211 153;
+  --paf-accent-deep: 16 185 129;
+  --paf-accent-2: 4 120 87;
+  --paf-accent-2-hi: 5 150 105;
+  --paf-accent-soft: 167 243 208;
+  --paf-stripe-mid: 16 185 129;
+  --paf-stripe-end: 45 212 191;
+  --paf-glow: 0.2;
+  --paf-placeholder-filter: hue-rotate(-62deg) saturate(0.55) brightness(0.85);   /* its navy (hue 220) -> the tiles' muted emerald */
+}
+
+/* Graphite: neutral dark greys with no colour cast and no page glow; green is
+   left only where something is interactive or a small accent — buttons, focus
+   rings, hairline borders, tag chips. */
+html[data-theme="graphite"] {
+  --paf-bg: 13 13 14;
+  --paf-bg-2: 20 20 22;
+  --paf-surface: 26 26 29;
+  --paf-accent: 52 211 153;
+  --paf-accent-deep: 16 185 129;
+  --paf-accent-2: 5 150 105;
+  --paf-accent-2-hi: 16 185 129;
+  --paf-accent-soft: 167 243 208;
+  --paf-stripe-mid: 16 185 129;
+  --paf-stripe-end: 5 150 105;
+  --paf-glow: 0;
+  --paf-placeholder-filter: grayscale(1);
+}
+
+/* In the other themes the sidebar is see-through (the page shows behind it);
+   in "mixed" it needs a fill of its own to be green next to navy cards. */
+html[data-theme="mixed"] #filtry {
+  background-color: rgb(var(--paf-bg));
+  border-right: 1px solid rgb(var(--paf-accent) / 0.12);
+}
+
+/* The "no image available" poster is a file, so it can't use the variables
+   above; themes shift its hue instead. The selector only matches while an
+   <img> still shows the placeholder — once script.js swaps in a real cover
+   the src changes and the filter no longer applies. box3d.js reads the same
+   variable for the front of a 3D case. */
+img[src$="cover/placeholder.jpg"] {
+  filter: var(--paf-placeholder-filter);
+}
+
 /* ---------- body background ---------- */
 html { color-scheme: dark; }
 body {
-  background-color: #06080f;
+  background-color: rgb(var(--paf-bg));
   background-image:
-    radial-gradient(ellipse at top left, rgba(20, 184, 166, 0.08), transparent 50%),
-    radial-gradient(ellipse at bottom right, rgba(37, 99, 235, 0.08), transparent 50%);
+    radial-gradient(ellipse at top left, rgb(var(--paf-accent) / var(--paf-glow)), transparent 50%),
+    radial-gradient(ellipse at bottom right, rgb(var(--paf-accent-2-hi) / var(--paf-glow)), transparent 50%);
   background-attachment: fixed;
 }
 
 /* ---------- top stripe — 2px gradient with glow ---------- */
 .kreska {
-  background: linear-gradient(90deg, #14b8a6 0%, #06b6d4 50%, #3b82f6 100%);
-  box-shadow: 0 0 12px rgba(20, 184, 166, 0.5);
+  background: linear-gradient(90deg, rgb(var(--paf-accent)) 0%, rgb(var(--paf-stripe-mid)) 50%, rgb(var(--paf-stripe-end)) 100%);
+  box-shadow: 0 0 12px rgb(var(--paf-accent) / 0.5);
 }
 
 /* ---------- search input ---------- */
 #myInput {
-  background-color: rgba(15, 19, 32, 0.8);
+  background-color: rgb(var(--paf-surface) / 0.8);
   transition: border-color 0.2s, background-color 0.2s, box-shadow 0.2s;
 }
 #myInput:focus {
   outline: none;
-  border-color: #14b8a6;
-  background-color: rgba(15, 19, 32, 0.95);
-  box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.15), 0 0 24px rgba(20, 184, 166, 0.1);
+  border-color: rgb(var(--paf-accent));
+  background-color: rgb(var(--paf-surface) / 0.95);
+  box-shadow: 0 0 0 3px rgb(var(--paf-accent) / 0.15), 0 0 24px rgb(var(--paf-accent) / 0.1);
 }
 #myInput::placeholder {
   color: #64748b;
@@ -37,7 +115,7 @@ body {
 #sort {
   appearance: none;
   -webkit-appearance: none;
-  background-color: rgba(15, 19, 32, 0.8);
+  background-color: rgb(var(--paf-surface) / 0.8);
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><path d='M19.5 8.25l-7.5 7.5-7.5-7.5'/></svg>");
   background-repeat: no-repeat;
   background-position: right 10px center;
@@ -48,25 +126,25 @@ body {
 }
 #sort:focus {
   outline: none;
-  border-color: #14b8a6;
-  background-color: rgba(15, 19, 32, 0.95);
-  box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.15);
+  border-color: rgb(var(--paf-accent));
+  background-color: rgb(var(--paf-surface) / 0.95);
+  box-shadow: 0 0 0 3px rgb(var(--paf-accent) / 0.15);
 }
 #sort option {
-  background-color: #0f1320;
+  background-color: rgb(var(--paf-surface));
   color: #f1f5f9;
 }
 
 /* ---------- primary button (teal→blue gradient + glow) ---------- */
 .btn-primary {
-  background-image: linear-gradient(135deg, #0d9488, #1d4ed8);
-  box-shadow: 0 4px 16px rgba(13, 148, 136, 0.35);
+  background-image: linear-gradient(135deg, rgb(var(--paf-accent-deep)), rgb(var(--paf-accent-2)));
+  box-shadow: 0 4px 16px rgb(var(--paf-accent-deep) / 0.35);
   transition: box-shadow 0.2s, background-image 0.2s, transform 0.1s;
   cursor: pointer;
 }
 .btn-primary:hover {
-  background-image: linear-gradient(135deg, #14b8a6, #2563eb);
-  box-shadow: 0 6px 24px rgba(20, 184, 166, 0.45);
+  background-image: linear-gradient(135deg, rgb(var(--paf-accent)), rgb(var(--paf-accent-2-hi)));
+  box-shadow: 0 6px 24px rgb(var(--paf-accent) / 0.45);
 }
 .btn-primary:active {
   transform: translateY(1px);
@@ -91,7 +169,7 @@ body {
   padding: 2px 6px;
   border-radius: 4px;
   color: #cbd5e1;
-  background-color: rgba(6, 8, 15, 0.78);
+  background-color: rgb(var(--paf-bg) / 0.78);
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.2s ease;
@@ -107,7 +185,7 @@ body {
   line-height: 1.4;
   color: #f1f5f9;
   text-align: left;
-  background: linear-gradient(to top, rgba(6, 8, 15, 0.92) 0%, rgba(6, 8, 15, 0) 100%);
+  background: linear-gradient(to top, rgb(var(--paf-bg) / 0.92) 0%, rgb(var(--paf-bg) / 0) 100%);
   opacity: 0;
   transition: opacity 0.2s ease;
   pointer-events: none;
@@ -257,7 +335,9 @@ body {
 
 /* ---------- card (hover lift + teal glow) ---------- */
 .card-modern {
-  background-color: #0f1320;
+  /* --paf-card: a theme may give the tiles their own tone; otherwise they
+     share the surface colour. */
+  background-color: rgb(var(--paf-card, var(--paf-surface)));
   border: 1px solid rgba(148, 163, 184, 0.06);
   border-radius: 12px;
   overflow: hidden;
@@ -267,8 +347,8 @@ body {
 }
 .card-modern:hover {
   transform: translateY(-3px);
-  border-color: rgba(20, 184, 166, 0.4);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6), 0 0 24px rgba(20, 184, 166, 0.15);
+  border-color: rgb(var(--paf-accent) / 0.4);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6), 0 0 24px rgb(var(--paf-accent) / 0.15);
 }
 
 /* ---------- card text ---------- */
@@ -306,9 +386,9 @@ body {
   align-items: center;
   gap: 4px;
   font-size: 10px;
-  background-color: rgba(20, 184, 166, 0.08);
-  color: #5eead4;
-  border: 1px solid rgba(20, 184, 166, 0.2);
+  background-color: rgb(var(--paf-accent) / 0.08);
+  color: rgb(var(--paf-accent-soft));
+  border: 1px solid rgb(var(--paf-accent) / 0.2);
   border-radius: 4px;
   padding: 1px 6px;
   font-weight: 500;
@@ -414,11 +494,11 @@ body {
 #filtry::-webkit-scrollbar { width: 6px; }
 #filtry::-webkit-scrollbar-track { background: transparent; }
 #filtry::-webkit-scrollbar-thumb {
-  background: rgba(20, 184, 166, 0.25);
+  background: rgb(var(--paf-accent) / 0.25);
   border-radius: 3px;
 }
-#filtry::-webkit-scrollbar-thumb:hover { background: rgba(20, 184, 166, 0.45); }
-#filtry { scrollbar-width: thin; scrollbar-color: rgba(20, 184, 166, 0.25) transparent; }
+#filtry::-webkit-scrollbar-thumb:hover { background: rgb(var(--paf-accent) / 0.45); }
+#filtry { scrollbar-width: thin; scrollbar-color: rgb(var(--paf-accent) / 0.25) transparent; }
 .filter-btn {
   font-size: 12px;
   background-color: rgba(255, 255, 255, 0.03);
@@ -432,19 +512,19 @@ body {
   transition: background-color 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.2s;
 }
 .filter-btn:hover {
-  background-color: rgba(20, 184, 166, 0.08);
-  border-color: rgba(20, 184, 166, 0.3);
+  background-color: rgb(var(--paf-accent) / 0.08);
+  border-color: rgb(var(--paf-accent) / 0.3);
   color: #fff;
 }
 .filter-btn.active {
-  background-image: linear-gradient(135deg, #0d9488, #1d4ed8);
+  background-image: linear-gradient(135deg, rgb(var(--paf-accent-deep)), rgb(var(--paf-accent-2)));
   border-color: transparent;
   color: #fff;
-  box-shadow: 0 4px 16px rgba(20, 184, 166, 0.3);
+  box-shadow: 0 4px 16px rgb(var(--paf-accent) / 0.3);
 }
 .filter-btn.active:hover {
-  background-image: linear-gradient(135deg, #14b8a6, #2563eb);
-  box-shadow: 0 4px 20px rgba(20, 184, 166, 0.45);
+  background-image: linear-gradient(135deg, rgb(var(--paf-accent)), rgb(var(--paf-accent-2-hi)));
+  box-shadow: 0 4px 20px rgb(var(--paf-accent) / 0.45);
 }
 .filter-btn-all {
   font-size: 11px;
@@ -463,9 +543,9 @@ body {
 }
 .filter-btn-all:hover {
   color: #f1f5f9;
-  border-color: rgba(20, 184, 166, 0.5);
+  border-color: rgb(var(--paf-accent) / 0.5);
   border-style: solid;
-  background-color: rgba(20, 184, 166, 0.06);
+  background-color: rgb(var(--paf-accent) / 0.06);
 }
 
 /* ---------- rating panel — stars instead of "5/5" text ---------- */
@@ -522,7 +602,7 @@ body {
   position: fixed;
   inset: 0;
   z-index: 1000;
-  background-color: rgba(6, 8, 15, 0.85);
+  background-color: rgb(var(--paf-bg) / 0.85);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   padding: 20px;
@@ -535,10 +615,10 @@ body {
 }
 .paf-modal-card {
   position: relative;
-  background-color: #0f1320;
-  border: 1px solid rgba(20, 184, 166, 0.2);
+  background-color: rgb(var(--paf-surface));
+  border: 1px solid rgb(var(--paf-accent) / 0.2);
   border-radius: 12px;
-  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.6), 0 0 32px rgba(20, 184, 166, 0.12);
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.6), 0 0 32px rgb(var(--paf-accent) / 0.12);
   padding: 28px;
   margin: 40px 0;
   max-width: 900px;
@@ -565,7 +645,7 @@ body {
   transition: background-color 0.15s, color 0.15s;
 }
 .paf-modal-close:hover {
-  background-color: rgba(20, 184, 166, 0.2);
+  background-color: rgb(var(--paf-accent) / 0.2);
   color: #fff;
 }
 .paf-modal-cover {
@@ -657,7 +737,7 @@ body {
   bottom: 100px;
   left: 50%;
   transform: translateX(-50%);
-  background-color: rgba(15, 19, 32, 0.95);
+  background-color: rgb(var(--paf-surface) / 0.95);
   color: #f1f5f9;
   padding: 12px 22px;
   border-radius: 10px;
@@ -669,7 +749,7 @@ body {
   transition: opacity 0.2s ease;
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(20, 184, 166, 0.2);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 0 1px rgb(var(--paf-accent) / 0.2);
   max-width: 90vw;
   text-align: center;
 }
@@ -728,13 +808,13 @@ body {
   transition: transform 0.2s;
 }
 .paf-switch:checked {
-  background-image: linear-gradient(135deg, #0d9488, #1d4ed8);
+  background-image: linear-gradient(135deg, rgb(var(--paf-accent-deep)), rgb(var(--paf-accent-2)));
 }
 .paf-switch:checked::after {
   transform: translateX(18px);
 }
 .paf-switch:focus-visible {
-  outline: 2px solid #14b8a6;
+  outline: 2px solid rgb(var(--paf-accent));
   outline-offset: 2px;
 }
 
@@ -744,7 +824,7 @@ body {
   position: fixed;
   inset: 0;
   z-index: 1000;
-  background-color: rgba(6, 8, 15, 0.6);
+  background-color: rgb(var(--paf-bg) / 0.6);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
 }
@@ -774,4 +854,82 @@ body {
   font-size: 12px;
   color: #94a3b8;
   pointer-events: none;
+}
+
+/* ---------- settings: one-of-many choice (theme) ---------- */
+.paf-choice {
+  display: flex;
+  flex-wrap: wrap;          /* on a phone the options drop onto a second line */
+  justify-content: flex-end;
+  gap: 6px;
+}
+.paf-choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.paf-choice span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  font-size: 12px;
+  color: #cbd5e1;
+  cursor: pointer;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+.paf-choice i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.paf-choice input:checked + span {
+  border-color: rgb(var(--paf-accent));
+  background-color: rgb(var(--paf-accent) / 0.12);
+  color: #fff;
+}
+.paf-choice input:focus-visible + span {
+  outline: 2px solid rgb(var(--paf-accent));
+  outline-offset: 2px;
+}
+
+/* ---------- "Logo po lewej stronie" (html[data-logo-left]) ----------
+   One bar instead of two: logo at the left, search where the logo was.
+   The search bar isn't moved in the DOM — it is laid over the top bar,
+   see-through and click-through except for the search field itself — and
+   everything below shifts up by the 45px the second bar used to take.
+   Below 768px there is no room for logo + search + sort in one row, so there
+   the option only keeps the logo at the left. */
+html[data-logo-left] .paf-topbar {
+  text-align: left;
+  padding-left: 0.5rem;
+}
+@media (min-width: 768px) {
+  html[data-logo-left] .paf-searchbar {
+    top: 2px;
+    height: 60px;
+    z-index: 998;               /* above the top bar it now overlaps */
+    padding: 0 215px;           /* clears the logo and the sort + gear, and keeps the field centred */
+    background: none;
+    border: 0;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    pointer-events: none;
+  }
+  html[data-logo-left] .paf-searchbar > * {
+    flex: 1 1 0;
+    max-width: 440px;
+    pointer-events: auto;
+  }
+  html[data-logo-left] #myInput {
+    width: 100%;
+  }
+  html[data-logo-left] #filtry {
+    top: 70px;
+  }
+  html[data-logo-left] #container {
+    padding-top: 65px;
+  }
 }
